@@ -1,0 +1,119 @@
+{
+  "project": "OpenClaw Funding Search Tool",
+  "branchName": "ralph/funding-search-tool",
+  "description": "Add a funding_search agent tool to OpenClaw that queries the KrystalBallz (kbz_chron) startup funding API at https://kbz-chron.fly.dev/search. This gives agents quick access to startup funding news, investors, sectors, and round data.",
+  "context": {
+    "runtime": "TypeScript (ESM)",
+    "testFramework": "Vitest",
+    "schemaLibrary": "@sinclair/typebox",
+    "toolBaseType": "AnyAgentTool from src/agents/tools/common.ts",
+    "toolPattern": "Factory function createXxxTool(opts?) returning AnyAgentTool — see src/agents/tools/tts-tool.ts for a simple example, src/agents/tools/web-search.ts for a query-style example",
+    "toolRegistration": "src/agents/openclaw-tools.ts — add to tools array in createOpenClawTools()",
+    "helperImports": {
+      "schema": "import { Type } from '@sinclair/typebox'; import { stringEnum } from '../schema/typebox.js';",
+      "params": "import { readStringParam, readNumberParam, jsonResult } from './common.js';",
+      "type": "import type { AnyAgentTool } from './common.js';"
+    },
+    "apiEndpoint": "https://kbz-chron.fly.dev/search",
+    "apiParams": {
+      "q": "Text search across company names, descriptions, and investors",
+      "company_name": "Filter by company name (partial match)",
+      "sector": "Filter by sector (e.g. 'AI', 'healthcare')",
+      "series": "Filter by round type (e.g. 'Seed', 'Series A')",
+      "investor": "Filter by investor name (partial match)",
+      "days": "Lookback window in days (default 30)",
+      "limit": "Max results (default 10, max 50)"
+    },
+    "apiResponse": [
+      {
+        "company_name": "Waabi",
+        "funding_amount": "$750M",
+        "series": "Series C",
+        "sector": "Autonomous Vehicles",
+        "investors": "Khosla Ventures, Uber",
+        "date": "2026-02-02",
+        "source": "TechStartups",
+        "description": "Waabi, an autonomous driving technology company..."
+      }
+    ],
+    "schemaConstraints": [
+      "No anyOf/oneOf/allOf at top level — use stringEnum for enums, Type.Optional instead of null unions",
+      "Avoid raw 'format' property name in schemas — some validators reject it",
+      "Keep top-level schema as Type.Object with properties"
+    ]
+  },
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Create funding_search tool file",
+      "description": "As a developer, I need to create the funding search tool that queries the kbz_chron API so agents can look up startup funding data.",
+      "acceptanceCriteria": [
+        "Create src/agents/tools/funding-tool.ts",
+        "Export function createFundingTool(opts?: { config?: OpenClawConfig }): AnyAgentTool",
+        "Tool name: 'funding_search', label: 'Funding Search'",
+        "Tool description explains it searches the KrystalBallz startup funding database for companies, investors, and funding rounds",
+        "Schema uses Type.Object with these Type.Optional fields: query (String), sector (String), series (String), investor (String), days (Number), limit (Number)",
+        "Execute function builds query params from provided args using readStringParam/readNumberParam",
+        "Execute fetches from https://kbz-chron.fly.dev/search with the query params",
+        "Uses global fetch() — no new dependencies",
+        "On success, returns jsonResult() with the API response array",
+        "On fetch error, returns jsonResult with error message and status",
+        "On empty results, returns jsonResult with message 'No funding records found matching your criteria'",
+        "Timeout: 10 second fetch timeout",
+        "If no search params provided, returns error message telling the agent to provide at least one search parameter"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Follow the pattern from src/agents/tools/tts-tool.ts for structure. Use readStringParam/readNumberParam from common.ts. Do NOT use stringEnum — this tool has no action discriminator, it is a single-action search tool like web_search."
+    },
+    {
+      "id": "US-002",
+      "title": "Register funding_search tool in openclaw-tools.ts",
+      "description": "As a developer, I need to wire the funding search tool into the agent tool registry so it is available to all agents.",
+      "acceptanceCriteria": [
+        "Add import: import { createFundingTool } from './tools/funding-tool.js';",
+        "Add createFundingTool({ config: options?.config }) to the tools array in createOpenClawTools(), after the web tools (webSearchTool/webFetchTool) and before imageTool",
+        "The tool should appear in the tools list without any conditional gating (always available)",
+        "pnpm build succeeds without errors",
+        "pnpm tsgo (typecheck) passes"
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Add it unconditionally — no feature flag or config gating needed. Follow the same pattern as createTtsTool or createGatewayTool registration."
+    },
+    {
+      "id": "US-003",
+      "title": "Add tests for funding_search tool",
+      "description": "As a developer, I need tests verifying the tool handles parameters, success responses, errors, and edge cases correctly.",
+      "acceptanceCriteria": [
+        "Create src/agents/tools/funding-tool.test.ts",
+        "Test: createFundingTool returns a tool with name 'funding_search'",
+        "Test: execute with query param builds correct URL with ?q=<value>",
+        "Test: execute with multiple params (sector + series) builds correct URL with both query params",
+        "Test: execute with no params returns error result",
+        "Test: execute handles fetch failure (network error) gracefully and returns error text",
+        "Test: execute handles empty results array and returns 'No funding records found' message",
+        "Mock global fetch in tests — do NOT make real HTTP calls",
+        "pnpm test src/agents/tools/funding-tool.test.ts passes"
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Use vitest mock for fetch. Follow test patterns from existing tool tests in src/agents/tools/."
+    }
+  ],
+  "outOfScope": [
+    "MCP server configuration in OpenClaw (ACPX plugin setup)",
+    "Authentication for the kbz_chron API",
+    "Write/update/delete operations (read-only search tool)",
+    "Config-based API URL override (hardcoded to kbz-chron.fly.dev for now)",
+    "Tool policy or allowlist configuration"
+  ],
+  "definitionOfDone": [
+    "src/agents/tools/funding-tool.ts exists and exports createFundingTool",
+    "Tool registered in src/agents/openclaw-tools.ts",
+    "pnpm build succeeds",
+    "pnpm tsgo passes",
+    "pnpm test src/agents/tools/funding-tool.test.ts passes",
+    "Agent can call funding_search tool and receive funding data from kbz-chron.fly.dev"
+  ]
+}

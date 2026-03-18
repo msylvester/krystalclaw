@@ -1,0 +1,25 @@
+# Ralph Progress Log
+Started: Tue Mar 17 22:43:52 CDT 2026
+---
+
+## Codebase Patterns
+- Tool files live in `src/agents/tools/` and export a `createXxxTool(opts?)` factory returning `AnyAgentTool`
+- Use `readStringParam`/`readNumberParam` from `./common.js` to extract params with snake_case fallback
+- Use `jsonResult()` from `./common.js` to return JSON tool results
+- Register tools in `src/agents/openclaw-tools.ts` by adding to the `tools` array in `createOpenClawTools()`
+- Schema uses `@sinclair/typebox` — wrap optional fields with `Type.Optional()`
+- Tool test content entries are a union type (`TextContent | ImageContent`) — narrow with `"text" in entry` before accessing `.text`
+- Pre-existing typecheck errors exist in `line/bot-handlers.test.ts`, `plugins/loader.test.ts`, `telegram/network-config.test.ts` — not related to agent tools
+
+## 2026-03-17 22:46 CDT - US-001, US-002, US-003
+- Implemented funding_search tool that queries kbz-chron.fly.dev/search API
+- Created `src/agents/tools/funding-tool.ts` with createFundingTool() factory
+- Registered tool in `src/agents/openclaw-tools.ts` (after web tools, before imageTool)
+- Created `src/agents/tools/funding-tool.test.ts` with 6 tests covering: tool name, URL building with single/multiple params, no-params error, fetch failure, empty results
+- Files changed: `src/agents/tools/funding-tool.ts` (new), `src/agents/tools/funding-tool.test.ts` (new), `src/agents/openclaw-tools.ts` (modified)
+- **Learnings for future iterations:**
+  - Tool result content items are typed as `TextContent | ImageContent` union — need type narrowing in tests
+  - `readStringParam` returns `undefined` for missing/empty params — good for building optional query params
+  - `AbortSignal.timeout()` is available in the runtime for fetch timeouts
+  - The `q` query param maps to the `query` tool parameter (API uses `q`, tool exposes `query`)
+---
