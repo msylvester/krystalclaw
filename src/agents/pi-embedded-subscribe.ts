@@ -107,6 +107,7 @@ export function subscribeEmbeddedPiSession(params: SubscribeEmbeddedPiSessionPar
     if (!params.onBlockReply) {
       return;
     }
+    console.log(`[DEBUG] block reply to user: ${JSON.stringify(payload)}`);
     void Promise.resolve()
       .then(() => params.onBlockReply?.(payload))
       .catch((err) => {

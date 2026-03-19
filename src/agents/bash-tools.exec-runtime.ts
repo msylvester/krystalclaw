@@ -536,6 +536,9 @@ export async function runExecProcess(opts: {
         session.stdin.destroyed = true;
       }
       const aggregated = session.aggregated.trim();
+      console.log(
+        `[DEBUG] exec result: ${JSON.stringify({ command: opts.command, execCommand: opts.execCommand, status, exitCode, durationMs, aggregated })}`,
+      );
       if (status === "completed") {
         const exitMsg = exitCode !== 0 ? `\n\n(Command exited with code ${exitCode})` : "";
         return {

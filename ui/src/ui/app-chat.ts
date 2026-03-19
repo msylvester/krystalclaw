@@ -191,6 +191,7 @@ export async function handleSendChat(
   messageOverride?: string,
   opts?: { restoreDraft?: boolean },
 ) {
+  // alert("processing");
   if (!host.connected) {
     return;
   }
