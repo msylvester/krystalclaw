@@ -1,0 +1,190 @@
+{
+  "project": "OpenClaw Funding Search Plugin",
+  "branchName": "ralph/funding-search-plugin",
+  "description": "Extract the existing funding_search agent tool into a standalone OpenClaw plugin package under extensions/funding-search/ that can be installed via `openclaw plugins install`, published to npm as @krystalballz/openclaw-funding-search, and includes a Claude Code skill for agent guidance.",
+  "context": {
+    "runtime": "TypeScript (ESM)",
+    "testFramework": "Vitest",
+    "schemaLibrary": "@sinclair/typebox",
+    "pluginPattern": "Default export object with id, name, description, configSchema, register(api) — see extensions/diffs/index.ts lines 14-27",
+    "pluginSdkImport": "import type { OpenClawPluginApi } from 'openclaw/plugin-sdk/core'",
+    "pluginManifest": "openclaw.plugin.json with id, name, description, configSchema, skills array",
+    "pluginPackageJson": "Must have openclaw.extensions field pointing to entry file and type: module — see extensions/lobster/package.json",
+    "toolRegistration": "api.registerTool(tool) accepts an AnyAgentTool-compatible object with { name, label, description, parameters, execute }",
+    "existingToolSource": "src/agents/tools/funding-tool.ts — the tool logic to extract and make self-contained",
+    "referencePlugins": {
+      "simplePackageJson": "extensions/lobster/package.json — minimal plugin package.json with openclaw.extensions field",
+      "manifestWithSkills": "extensions/diffs/openclaw.plugin.json — manifest with skills array pointing to ./skills",
+      "entryPointPattern": "extensions/diffs/index.ts — object default export with id, name, description, register(api)",
+      "testPattern": "extensions/diffs/index.test.ts — mock api object, call register, assert registerTool called",
+      "skillExample": "extensions/diffs/skills/diffs/SKILL.md — skill with YAML frontmatter"
+    },
+    "qualityChecks": "pnpm build && pnpm tsgo",
+    "apiEndpoint": "https://kbz-chron.fly.dev/search",
+    "apiResponse": [
+      {
+        "company_name": "Waabi",
+        "funding_amount": "$750M",
+        "series": "Series C",
+        "sector": "Autonomous Vehicles",
+        "investors": "Khosla Ventures, Uber",
+        "date": "2026-02-02",
+        "source": "TechStartups",
+        "description": "Waabi, an autonomous driving technology company..."
+      }
+    ],
+    "criticalNote": "The plugin tool source must be SELF-CONTAINED — no imports from src/agents/tools/common.js or any other src/ file. Inline readStringParam, readNumberParam, and jsonResult helpers locally."
+  },
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Scaffold plugin directory and package metadata",
+      "description": "Create the plugin directory structure under extensions/funding-search/ with package.json, openclaw.plugin.json, and tsconfig.json.",
+      "acceptanceCriteria": [
+        "Directory extensions/funding-search/ exists",
+        "extensions/funding-search/package.json exists with: name '@krystalballz/openclaw-funding-search', version '0.1.0', type 'module'",
+        "package.json has openclaw field: { extensions: ['./index.ts'] }",
+        "package.json has dependency on '@sinclair/typebox' (match version from root package.json)",
+        "package.json has peerDependency on 'openclaw' with version '*'",
+        "package.json has scripts: { build: 'tsc', prepublishOnly: 'pnpm build' }",
+        "package.json has main: 'dist/index.js', types: 'dist/index.d.ts'",
+        "package.json has files: ['dist', 'openclaw.plugin.json', 'skills', 'README.md']",
+        "extensions/funding-search/openclaw.plugin.json exists with: id 'funding-search', name 'Funding Search', description about searching startup funding data, skills: ['./skills']",
+        "openclaw.plugin.json configSchema is { type: 'object', additionalProperties: false, properties: { apiKey: { type: 'string' } } }",
+        "extensions/funding-search/tsconfig.json exists with: target ES2022, module NodeNext, moduleResolution NodeNext, declaration true, outDir 'dist', rootDir '.', strict true, skipLibCheck true, include ['index.ts', 'src/**/*.ts']",
+        "Directory extensions/funding-search/src/ exists (can have a .gitkeep placeholder)",
+        "Directory extensions/funding-search/skills/funding-search/ exists (can have a .gitkeep placeholder)",
+        "pnpm build succeeds from the repo root (new files must not break the root build)"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Follow extensions/lobster/package.json for package.json structure and extensions/diffs/openclaw.plugin.json for manifest structure. Check pnpm-workspace.yaml to see if extensions/* is already included — if so the new package will be auto-discovered by pnpm."
+    },
+    {
+      "id": "US-002",
+      "title": "Create self-contained funding tool source",
+      "description": "Create extensions/funding-search/src/funding-tool.ts by adapting the logic from src/agents/tools/funding-tool.ts, making it fully standalone with no imports from src/.",
+      "acceptanceCriteria": [
+        "extensions/funding-search/src/funding-tool.ts exists",
+        "Does NOT import anything from src/agents/ or any other src/ path",
+        "Defines a local AgentToolResult interface: { content: Array<{ type: string; text: string }>; details?: Record<string, unknown> }",
+        "Defines a local tool type or inline return type with: name, label, description, parameters (TObject), execute function",
+        "Implements local helpers: readStringParam(params, key) and readNumberParam(params, key) — simple type-safe param extractors",
+        "Implements local jsonResult(data) helper that wraps JSON.stringify in the AgentToolResult format",
+        "Exports function createFundingTool() returning the tool object",
+        "Tool name: 'funding_search', label: 'Funding Search'",
+        "Tool description: 'Search the KrystalBallz startup funding database for companies, investors, and funding rounds. Returns recent funding news including company names, amounts, series, sectors, investors, and dates.'",
+        "Schema uses Type.Object with Type.Optional fields: query (String), sector (String), series (String), investor (String), days (Number), limit (Number) — each with description strings matching the original",
+        "Execute function builds URL params and fetches from https://kbz-chron.fly.dev/search with 10s AbortSignal.timeout",
+        "Handles: no params (error message), success (returns results array), empty results ('No funding records found matching your criteria'), fetch error (returns error message)",
+        "If no text filter is provided but days/limit are, defaults q to 'funding' (matching original behavior)",
+        "pnpm tsgo passes from repo root"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Read src/agents/tools/funding-tool.ts for the exact logic. The key change is inlining the helpers from src/agents/tools/common.js. readStringParam just does: const v = params[key]; return typeof v === 'string' ? v : undefined. readNumberParam similarly checks typeof === 'number'. jsonResult wraps in { content: [{ type: 'text', text: JSON.stringify(data) }] }. Import Type from @sinclair/typebox for the schema."
+    },
+    {
+      "id": "US-003",
+      "title": "Create plugin entry point with register()",
+      "description": "Create extensions/funding-search/index.ts that default-exports a plugin object with a register() method that calls api.registerTool().",
+      "acceptanceCriteria": [
+        "extensions/funding-search/index.ts exists",
+        "Imports createFundingTool from './src/funding-tool.js'",
+        "Imports type OpenClawPluginApi from 'openclaw/plugin-sdk/core'",
+        "Default exports an object with: id 'funding-search', name 'Funding Search', description, register(api) method",
+        "register() calls api.registerTool() with the result of createFundingTool()",
+        "The tool is registered unconditionally (no feature flags or gating)",
+        "pnpm build succeeds from repo root",
+        "pnpm tsgo passes from repo root"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "Follow the exact pattern from extensions/diffs/index.ts lines 14-27. If 'openclaw/plugin-sdk/core' does not resolve the OpenClawPluginApi type, try 'openclaw/plugin-sdk/funding-search' or check what other extensions use. The lobster extension uses 'openclaw/plugin-sdk/lobster'. Since funding-search is new, the plugin-sdk entry may need to exist first — if it doesn't resolve, use a type-only import with a local interface definition as fallback."
+    },
+    {
+      "id": "US-004",
+      "title": "Create SKILL.md for funding search",
+      "description": "Create the skill file that teaches agents how to effectively use the funding_search tool.",
+      "acceptanceCriteria": [
+        "extensions/funding-search/skills/funding-search/SKILL.md exists",
+        "Has YAML frontmatter with name: 'funding-search' and description explaining it searches startup funding data",
+        "Body has a 'When to Use' section listing example user intents (e.g., 'Find recent AI funding rounds', 'Who invested in healthcare startups?', 'What Series A rounds happened this month?')",
+        "Body has a 'Parameters' section documenting all 6 parameters: query, sector, series, investor, days, limit — with types, descriptions, and example values",
+        "Body has an 'Example Queries' section with at least 3 JSON tool invocation examples showing different parameter combinations",
+        "Body has a 'Response Format' section explaining returned fields: company_name, funding_amount, series, sector, investors, date, source, description",
+        "Body mentions the 10-second timeout and max 50 results limit",
+        "Total length under 120 lines",
+        "No syntax errors in the YAML frontmatter"
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "Look at extensions/diffs/skills/diffs/SKILL.md and skills/weather/SKILL.md for style reference. Keep it practical and action-oriented — the skill teaches the LLM when and how to call funding_search, not the implementation details."
+    },
+    {
+      "id": "US-005",
+      "title": "Create README.md with installation instructions",
+      "description": "Create the README for the npm package with installation, configuration, and usage documentation.",
+      "acceptanceCriteria": [
+        "extensions/funding-search/README.md exists",
+        "Has a title: '# OpenClaw Funding Search Plugin'",
+        "Has a one-line description of what the plugin does",
+        "Has 'Installation' section with command: openclaw plugins install @krystalballz/openclaw-funding-search",
+        "Has 'Alternative Installation' section showing manual clone to ~/.openclaw/extensions/funding-search/",
+        "Has 'Configuration' section explaining the optional apiKey config field in openclaw.json",
+        "Has 'Usage' section explaining the tool is automatically available to agents after installation",
+        "Has 'Parameters' section with a table or list of all 6 tool parameters with types and descriptions",
+        "Has 'Example Output' section showing a sample JSON response from the tool",
+        "Has 'Development' subsection with build command (pnpm build) and test command (pnpm test)",
+        "Has a license line (MIT)"
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": "This is user-facing documentation for someone discovering the plugin on npm or the website. Keep it concise but complete. The KrystalBallz branding should be mentioned."
+    },
+    {
+      "id": "US-006",
+      "title": "Add plugin registration and tool execution test",
+      "description": "Create a test file that verifies the plugin registers correctly and the tool builds proper API URLs.",
+      "acceptanceCriteria": [
+        "extensions/funding-search/index.test.ts exists",
+        "Test: plugin default export has id 'funding-search'",
+        "Test: plugin default export has a register function",
+        "Test: calling register(mockApi) calls api.registerTool exactly once",
+        "Test: the registered tool has name 'funding_search'",
+        "Test: the registered tool has a description string",
+        "Test: the registered tool has a parameters schema object",
+        "Test: calling execute with { query: 'AI' } makes a fetch to a URL containing q=AI",
+        "Test: calling execute with no params returns an error result",
+        "Mock global fetch using vi.fn() — do NOT make real HTTP calls",
+        "Create a mock api object with vi.fn() for registerTool and other required api methods",
+        "pnpm test extensions/funding-search/index.test.ts passes",
+        "pnpm tsgo passes"
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": "Look at extensions/diffs/index.test.ts for the mock api pattern. The mock api needs at minimum: registerTool as vi.fn(). For the execute test, mock global fetch with vi.stubGlobal('fetch', vi.fn()) returning a mock Response. Capture the tool passed to registerTool via mockApi.registerTool.mock.calls[0][0], then call its execute method directly."
+    }
+  ],
+  "outOfScope": [
+    "Removing the original src/agents/tools/funding-tool.ts from OpenClaw core (keep for backward compat)",
+    "Unregistering the built-in tool from src/agents/openclaw-tools.ts",
+    "Actually publishing to npm (just prepare the package for publishing)",
+    "Implementing API key authentication in the execute function (configSchema declares it for future use)",
+    "CI/CD pipeline for the plugin package",
+    "ClawHub registry submission",
+    "Website copy or landing page creation"
+  ],
+  "definitionOfDone": [
+    "extensions/funding-search/ directory exists with all required files",
+    "package.json has correct npm metadata and openclaw.extensions field",
+    "openclaw.plugin.json manifest is valid with id, configSchema, and skills",
+    "Plugin entry point default-exports object with register() calling api.registerTool()",
+    "Tool source is self-contained with no imports from src/",
+    "SKILL.md exists with proper YAML frontmatter and usage guidance",
+    "README.md exists with installation and usage documentation",
+    "Plugin registration test passes",
+    "pnpm build succeeds from repo root",
+    "pnpm tsgo passes from repo root"
+  ]
+}

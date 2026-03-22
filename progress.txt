@@ -1,0 +1,26 @@
+# Ralph Progress Log
+Started: Sun Mar 22 14:39:04 CDT 2026
+
+## Codebase Patterns
+- Root tsconfig includes `extensions/**/*` — no separate tsconfig needed for type-checking, but plugins need their own for `tsc` build
+- Plugin package.json must have `openclaw.extensions` field pointing to entry file(s) and `type: module`
+- Plugin manifest is `openclaw.plugin.json` with id, name, description, configSchema, skills
+- pnpm-workspace.yaml already includes `extensions/*` — new packages auto-discovered
+- Reference plugins: lobster (minimal), diffs (full-featured with skills, config, http routes)
+- Pre-existing tsgo errors in loader.test.ts and telegram/network-config.test.ts — not related to plugin work
+---
+
+## 2026-03-22 - US-001
+- Scaffolded extensions/funding-search/ directory structure
+- Created package.json with @krystalballz/openclaw-funding-search metadata
+- Created openclaw.plugin.json manifest with configSchema for apiKey
+- Created tsconfig.json for plugin build
+- Created src/ and skills/funding-search/ directories with .gitkeep placeholders
+- Created placeholder index.ts to avoid root build breakage
+- Files changed: extensions/funding-search/{package.json, openclaw.plugin.json, tsconfig.json, index.ts, src/.gitkeep, skills/funding-search/.gitkeep}
+- **Learnings for future iterations:**
+  - pnpm-workspace.yaml includes `extensions/*` so new packages are auto-discovered
+  - Root tsconfig already includes `extensions/**/*` — new TS files are type-checked automatically
+  - A placeholder index.ts is needed to avoid breaking root build before real entry point is created
+  - Pre-existing tsgo errors exist in loader.test.ts and telegram/network-config.test.ts — ignore these
+---

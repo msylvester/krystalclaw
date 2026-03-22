@@ -1,0 +1,15 @@
+{
+  "id": "funding-search",
+  "name": "Funding Search",
+  "description": "Search startup funding data from the KrystalBallz database for companies, investors, and funding rounds.",
+  "skills": ["./skills"],
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "apiKey": {
+        "type": "string"
+      }
+    }
+  }
+}
