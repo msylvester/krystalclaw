@@ -1,0 +1,52 @@
+# Ralph Progress Log
+Started: Sun Mar 22 14:39:04 CDT 2026
+
+## Codebase Patterns
+- Root tsconfig includes `extensions/**/*` — no separate tsconfig needed for type-checking, but plugins need their own for `tsc` build
+- Plugin package.json must have `openclaw.extensions` field pointing to entry file(s) and `type: module`
+- Plugin manifest is `openclaw.plugin.json` with id, name, description, configSchema, skills
+- pnpm-workspace.yaml already includes `extensions/*` — new packages auto-discovered
+- Reference plugins: lobster (minimal), diffs (full-featured with skills, config, http routes)
+- Pre-existing tsgo errors in loader.test.ts and telegram/network-config.test.ts — not related to plugin work
+---
+
+## 2026-03-22 - US-001
+- Scaffolded extensions/funding-search/ directory structure
+- Created package.json with @krystalballz/openclaw-funding-search metadata
+- Created openclaw.plugin.json manifest with configSchema for apiKey
+- Created tsconfig.json for plugin build
+- Created src/ and skills/funding-search/ directories with .gitkeep placeholders
+- Created placeholder index.ts to avoid root build breakage
+- Files changed: extensions/funding-search/{package.json, openclaw.plugin.json, tsconfig.json, index.ts, src/.gitkeep, skills/funding-search/.gitkeep}
+- **Learnings for future iterations:**
+  - pnpm-workspace.yaml includes `extensions/*` so new packages are auto-discovered
+  - Root tsconfig already includes `extensions/**/*` — new TS files are type-checked automatically
+  - A placeholder index.ts is needed to avoid breaking root build before real entry point is created
+  - Pre-existing tsgo errors exist in loader.test.ts and telegram/network-config.test.ts — ignore these
+---
+
+## 2026-03-22 - US-002, US-003, US-004, US-005, US-006
+- Created self-contained funding tool source at extensions/funding-search/src/funding-tool.ts
+  - Inlined readStringParam, readNumberParam, jsonResult helpers (no imports from src/)
+  - Defined local AgentToolResult interface
+- Created plugin entry point at extensions/funding-search/index.ts
+  - Default exports plugin object with id, name, description, register(api)
+  - register() calls api.registerTool() with createFundingTool() cast as AnyAgentTool
+  - Imports types from openclaw/plugin-sdk/core
+- Created SKILL.md at extensions/funding-search/skills/funding-search/SKILL.md
+  - YAML frontmatter with name and description
+  - Sections: When to Use, Parameters, Example Queries, Response Format
+- Created README.md at extensions/funding-search/README.md
+  - Installation, configuration, usage, parameters, example output, development, license
+- Created test file at extensions/funding-search/index.test.ts
+  - 10 tests covering: plugin id, register function, registerTool call, tool name, description/params,
+    URL building with query param, URL building with multiple params, no-params error, fetch failure, empty results
+  - All tests pass (mocked fetch, no real HTTP calls)
+- Removed .gitkeep placeholders (replaced by real files)
+- pnpm tsgo: no new errors (all errors are pre-existing)
+- pnpm test extensions/funding-search/index.test.ts: 10/10 passed
+- **Learnings:**
+  - registerTool expects AnyAgentTool type — need to cast self-contained tool objects via `as AnyAgentTool`
+  - Plugin SDK core exports (openclaw/plugin-sdk/core) provide OpenClawPluginApi and AnyAgentTool types
+  - No need to create a plugin-specific SDK entry for simple tool-only plugins
+---
