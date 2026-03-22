@@ -81,7 +81,7 @@
         "pnpm tsgo passes from repo root"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "notes": "Read src/agents/tools/funding-tool.ts for the exact logic. The key change is inlining the helpers from src/agents/tools/common.js. readStringParam just does: const v = params[key]; return typeof v === 'string' ? v : undefined. readNumberParam similarly checks typeof === 'number'. jsonResult wraps in { content: [{ type: 'text', text: JSON.stringify(data) }] }. Import Type from @sinclair/typebox for the schema."
     },
     {
@@ -99,7 +99,7 @@
         "pnpm tsgo passes from repo root"
       ],
       "priority": 3,
-      "passes": false,
+      "passes": true,
       "notes": "Follow the exact pattern from extensions/diffs/index.ts lines 14-27. If 'openclaw/plugin-sdk/core' does not resolve the OpenClawPluginApi type, try 'openclaw/plugin-sdk/funding-search' or check what other extensions use. The lobster extension uses 'openclaw/plugin-sdk/lobster'. Since funding-search is new, the plugin-sdk entry may need to exist first — if it doesn't resolve, use a type-only import with a local interface definition as fallback."
     },
     {
@@ -118,7 +118,7 @@
         "No syntax errors in the YAML frontmatter"
       ],
       "priority": 4,
-      "passes": false,
+      "passes": true,
       "notes": "Look at extensions/diffs/skills/diffs/SKILL.md and skills/weather/SKILL.md for style reference. Keep it practical and action-oriented — the skill teaches the LLM when and how to call funding_search, not the implementation details."
     },
     {
@@ -139,7 +139,7 @@
         "Has a license line (MIT)"
       ],
       "priority": 5,
-      "passes": false,
+      "passes": true,
       "notes": "This is user-facing documentation for someone discovering the plugin on npm or the website. Keep it concise but complete. The KrystalBallz branding should be mentioned."
     },
     {
@@ -162,7 +162,7 @@
         "pnpm tsgo passes"
       ],
       "priority": 6,
-      "passes": false,
+      "passes": true,
       "notes": "Look at extensions/diffs/index.test.ts for the mock api pattern. The mock api needs at minimum: registerTool as vi.fn(). For the execute test, mock global fetch with vi.stubGlobal('fetch', vi.fn()) returning a mock Response. Capture the tool passed to registerTool via mockApi.registerTool.mock.calls[0][0], then call its execute method directly."
     }
   ],
